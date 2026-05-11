@@ -1,0 +1,340 @@
+# ????????????????????????????????????????????????????????????????
+# ?   ÃæÃ»ºÏµµ ³¯¾¾ ´ë½Ãº¸µå  ¡ª  Google Colab Àü¿ë               ?
+# ?   °ø°øµ¥ÀÌÅÍ Æ÷ÅÐ API (namespace: 15029361/v1)               ?
+# ????????????????????????????????????????????????????????????????
+#
+# ¢º »ç¿ë¹ý
+#   1. ¾Æ·¡ API_KEY ¿¡ °ø°øµ¥ÀÌÅÍ Æ÷ÅÐ ÀÎÁõÅ°¸¦ ºÙ¿©³ÖÀ¸¼¼¿ä.
+#      (data.go.kr ¡æ ·Î±×ÀÎ ¡æ ¸¶ÀÌÆäÀÌÁö ¡æ ÀÎÁõÅ°)
+#   2. ·±Å¸ÀÓ ¡æ ¸ðµÎ ½ÇÇà  (Ctrl+F9)
+#
+# ¢º ¼¿ ºÐ¸® ¾øÀÌ .py ÆÄÀÏ ÇÏ³ª·Î ±¸¼ºµÇ¾î ÀÖ¾î
+#   »õ ³ëÆ®ºÏ¿¡¼­ ÆÄÀÏÀ» ¾÷·ÎµåÇÏ°Å³ª ³»¿ëÀ» ºÙ¿©³Ö°í
+#   ½ÇÇàÇÏ¸é µË´Ï´Ù.
+
+# ¦¡¦¡ 0. Colab ÇÑ±Û ÆùÆ® ¼³Ä¡ (ÃÖÃÊ 1È¸, ¾à 10~20 ÃÊ) ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+import subprocess, sys
+
+def install_korean_font():
+    print("?? ÇÑ±Û ÆùÆ®(NanumGothic) ¼³Ä¡ Áß¡¦")
+    subprocess.run(["apt-get", "install", "-y", "-q", "fonts-nanum"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # matplotlib ÆùÆ® Ä³½Ã ÃÊ±âÈ­
+    import matplotlib as mpl
+    import shutil, os
+    cache_dir = mpl.get_cachedir()
+    for f in os.listdir(cache_dir):
+        if f.endswith(".json") or f.endswith(".cache"):
+            os.remove(os.path.join(cache_dir, f))
+    print("? ÆùÆ® ¼³Ä¡ ¿Ï·á\n")
+
+# Colab È¯°æ °¨Áö
+IN_COLAB = "google.colab" in sys.modules
+try:
+    import google.colab  # noqa
+    IN_COLAB = True
+except ImportError:
+    pass
+
+if IN_COLAB:
+    install_korean_font()
+
+# ¦¡¦¡ 1. ¶óÀÌºê·¯¸® ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+import requests
+import pandas as pd
+import numpy as np
+import matplotlib
+import matplotlib.pyplot as plt
+import matplotlib.font_manager as fm
+import matplotlib.gridspec as gridspec
+import warnings, os
+from datetime import datetime
+
+warnings.filterwarnings("ignore")
+matplotlib.rcParams["axes.unicode_minus"] = False
+
+# ¦¡¦¡ 2. ¼³Á¤ ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+API_KEY = "YOUR_SERVICE_KEY_HERE"   # ¡ç ¿©±â¿¡ ÀÎÁõÅ° ÀÔ·Â
+
+BASE_URL = "https://api.odcloud.kr/api"
+
+ENDPOINTS = [
+    ("uddi:f052ed65-fd7a-4668-b7a5-f4bae187d58c_201810192136", "2018-09-21~30"),
+    ("uddi:4a0acec9-5767-4b94-b453-f685664108fb_201810192137", "2018-09-11~20"),
+    ("uddi:1ec23f24-0435-4c7c-9814-ddbfb7a81fd1_201810192137", "2018-09-01~10"),
+    ("uddi:0dd6ab3b-f8b5-4107-8fee-a4b39951c305_201810192138", "2018-08-21~31"),
+    ("uddi:64fb4390-6a1e-49e4-b7c8-b4ca4c95725d_201810192138", "2018-08-11~20"),
+    ("uddi:aff10030-db71-4a42-8010-e7d19cd6699f_201810192138", "2018-07-21~31"),
+    ("uddi:72e132db-9318-4a91-897e-a484dcba167a_201810192139", "2018-07-11~20"),
+    ("uddi:61b5c5cd-7a45-4c23-96fc-d7dc725dcbfa_201810192139", "2018-07-01~10"),
+    ("uddi:d55b45bf-d3b7-44ea-9d52-bb501a1bad71",               "2018-10-01~11"),
+    ("uddi:14f21c77-4c70-4702-8f62-e1c5924428a0",               "2018-11-11~20"),
+    ("uddi:fbfd3ac7-862a-4177-adfc-d61ee85f9f24",               "2019-01-21~31"),
+    ("uddi:e32d75d5-b34b-434e-9b8e-ce743dd79f23",               "2019-02-01~10"),
+    ("uddi:bb235c9c-5e6d-4e25-8ab8-abec527bb221",               "2019-02-21~28"),
+    ("uddi:64f64d9a-8bee-4ba6-8806-a8fbe170c89b",               "2019-03-01~10"),
+    ("uddi:601cd945-885c-4587-8a57-b255c861067c",               "2019-03-21~31"),
+    ("uddi:8c242e25-59f3-4956-b222-d235887e76b5",               "2019-04-01~10"),
+    ("uddi:499282b9-e126-487a-b91f-97110d4c5a00",               "2019-04-11~20"),
+    ("uddi:27d0f2b2-1556-4cea-93b3-da4620456d64",               "2019-05-01~10"),
+    ("uddi:a0f9e7c5-6d3a-4d40-b3a6-ecf7346c5315",               "2019-06-01~10"),
+    ("uddi:7f085e44-af9a-430c-81ae-b1ec0f10002c",               "2019-07-01~10"),
+    ("uddi:635deed5-027f-4499-9ccf-eec5d3f62272",               "2019-09-01~10"),
+    ("uddi:6d480eb9-3e68-45d3-b4e2-adaf5db36780",               "2019-09-21~30"),
+    ("uddi:8c07ea74-2535-4e66-b112-980b4a838e67",               "2019-10-01~10"),
+    ("uddi:c49250b1-cd9c-47f8-863e-98a64cd08f29",               "2020-01-01~10"),
+    ("uddi:4c98932a-b09e-4ae3-9211-f066b266bb58",               "2020-03-01~10"),
+]
+
+# ¦¡¦¡ 3. ÇÑ±Û ÆùÆ® Àû¿ë ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+def setup_font():
+    candidates = ["NanumGothic", "NanumBarunGothic", "Malgun Gothic",
+                  "AppleGothic", "Noto Sans CJK KR"]
+    available  = {f.name for f in fm.fontManager.ttflist}
+    for name in candidates:
+        if name in available:
+            plt.rcParams["font.family"] = name
+            print(f"[ÆùÆ®] {name} Àû¿ë")
+            return
+    # °æ·Î Á÷Á¢ Å½»ö (Colab /usr/share/fonts)
+    for root, _, files in os.walk("/usr/share/fonts"):
+        for fn in files:
+            if "Nanum" in fn and fn.endswith(".ttf"):
+                fe = fm.FontEntry(fname=os.path.join(root, fn), name="NanumGothic")
+                fm.fontManager.ttflist.append(fe)
+                plt.rcParams["font.family"] = "NanumGothic"
+                print(f"[ÆùÆ®] NanumGothic °æ·Î Á÷Á¢ ·Îµå")
+                return
+    print("[°æ°í] ÇÑ±Û ÆùÆ® ¾øÀ½ ? ¿µ¹® Ç¥½Ã")
+
+# ¦¡¦¡ 4. API È£Ãâ ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+RENAME_MAP = {
+    "ÀÏ½Ã": "datetime", "ÁöÁ¡": "station_code", "ÁöÁ¡¸í": "station",
+    "Æò±Õ±â¿Â(¡ÆC)": "temp_avg", "ÃÖ°í±â¿Â(¡ÆC)": "temp_max", "ÃÖÀú±â¿Â(¡ÆC)": "temp_min",
+    "ÀÏ°­¼ö·®(mm)": "precip",  "Æò±ÕÇ³¼Ó(m/s)": "wind",    "Æò±Õ½Àµµ(%rh)": "humidity",
+    "Æò±Õ±â¿Â": "temp_avg",    "ÃÖ°í±â¿Â": "temp_max",     "ÃÖÀú±â¿Â": "temp_min",
+    "ÀÏ°­¼ö·®": "precip",      "Æò±ÕÇ³¼Ó": "wind",         "Æò±Õ½Àµµ": "humidity",
+}
+
+def fetch_one(uddi_id):
+    url    = f"{BASE_URL}/15029361/v1/{uddi_id}"
+    params = {"serviceKey": API_KEY, "page": 1, "perPage": 100}
+    try:
+        r = requests.get(url, params=params, timeout=12)
+        r.raise_for_status()
+        return r.json().get("data", [])
+    except Exception as e:
+        print(f"  ? {uddi_id[:24]}¡¦ ¡æ {e}")
+        return []
+
+def fetch_all(max_ep=10):
+    print(f"?? API È£Ãâ ½ÃÀÛ (¿£µåÆ÷ÀÎÆ® ÃÖ´ë {max_ep}°³)\n")
+    rows = []
+    for i, (uid, label) in enumerate(ENDPOINTS[:max_ep]):
+        print(f"  [{i+1:02d}] {label}", end=" ")
+        data = fetch_one(uid)
+        print(f"¡æ {len(data)}°Ç")
+        rows.extend(data)
+
+    if not rows:
+        print("\n? ½ÇÁ¦ µ¥ÀÌÅÍ ¾øÀ½ ¡æ µ¥¸ð µ¥ÀÌÅÍ·Î ´ëÃ¼ÇÕ´Ï´Ù.")
+        return demo_data()
+
+    df = pd.DataFrame(rows)
+    df = df.rename(columns={c: RENAME_MAP[c] for c in df.columns if c in RENAME_MAP})
+    if "datetime" in df.columns:
+        df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
+        df = df.dropna(subset=["datetime"]).sort_values("datetime")
+    for col in ["temp_avg","temp_max","temp_min","precip","wind","humidity"]:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    num = df.select_dtypes("number").columns
+    df[num] = df[num].interpolate(limit_direction="both")
+    print(f"\n? ¼öÁý ¿Ï·á: {len(df):,}Çà")
+    return df
+
+# ¦¡¦¡ 5. µ¥¸ð µ¥ÀÌÅÍ ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+def demo_data():
+    np.random.seed(7)
+    dates = pd.date_range("2018-07-01", "2020-03-31", freq="D")
+    n     = len(dates)
+    mo    = dates.month.values
+    base  = 12 + 14 * np.sin((mo - 4) * np.pi / 6)
+    df = pd.DataFrame({
+        "datetime": dates,
+        "station":  np.random.choice(["Ã»ÁÖ","ÃæÁÖ","Á¦Ãµ","º¸Àº","¿ÁÃµ"], n),
+        "temp_avg": (base + np.random.normal(0,2,n)).round(1),
+        "temp_max": (base + np.random.uniform(3,7,n)).round(1),
+        "temp_min": (base - np.random.uniform(3,7,n)).round(1),
+        "precip":   np.where(np.random.rand(n)<.2, np.random.exponential(8,n), 0).round(1),
+        "wind":     np.random.uniform(.5,5,n).round(1),
+        "humidity": (60+20*np.sin((mo-7)*np.pi/6)+np.random.normal(0,5,n)).round(1),
+    })
+    return df
+
+# ¦¡¦¡ 6. ´ë½Ãº¸µå ±×¸®±â ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+PAL = {
+    "bg":"#0d1b2a","panel":"#1b2b3b","border":"#2e4057",
+    "c1":"#00b4d8","c2":"#f77f00","c3":"#06d6a0",
+    "c4":"#ef476f","c5":"#ffd166",
+    "text":"#e0e8f0","sub":"#7a9bbf",
+}
+
+def dashboard(df):
+    setup_font()
+    plt.rcParams.update({
+        "axes.facecolor":   PAL["panel"],
+        "figure.facecolor": PAL["bg"],
+        "text.color":       PAL["text"],
+        "axes.labelcolor":  PAL["sub"],
+        "xtick.color":      PAL["sub"],
+        "ytick.color":      PAL["sub"],
+        "axes.edgecolor":   PAL["border"],
+        "grid.color":       PAL["border"],
+        "grid.alpha":       .4,
+        "axes.unicode_minus": False,
+    })
+
+    has_dt = "datetime" in df.columns
+    df_d   = df.set_index("datetime").resample("D").mean(numeric_only=True) if has_dt else df
+    df_m   = df.set_index("datetime").resample("ME").mean(numeric_only=True) if has_dt else df
+
+    fig = plt.figure(figsize=(22, 14), facecolor=PAL["bg"])
+    fig.suptitle("ÃæÃ»ºÏµµ ³¯¾¾ ÇöÈ² ´ë½Ãº¸µå  |  °ø°øµ¥ÀÌÅÍ Æ÷ÅÐ 15029361/v1",
+                 fontsize=17, fontweight="bold", color=PAL["text"], y=0.97)
+
+    gs = gridspec.GridSpec(3, 4, figure=fig,
+                           hspace=.42, wspace=.35,
+                           left=.06, right=.97, top=.91, bottom=.06)
+
+    # ¦¡¦¡ KPI Ä«µå ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+    kpis = []
+    if "temp_avg" in df.columns:
+        kpis += [(f"{df['temp_avg'].mean():.1f} ¡ÆC",  "Æò±Õ ±â¿Â", PAL["c1"]),
+                 (f"{df['temp_max'].max():.1f} ¡ÆC",   "ÃÖ°í ±â¿Â", PAL["c2"])]
+    if "precip"   in df.columns:
+        kpis +=  [(f"{df['precip'].sum():.0f} mm",    "ÃÑ °­¼ö·®", PAL["c3"])]
+    if "humidity" in df.columns:
+        kpis +=  [(f"{df['humidity'].mean():.1f} %",  "Æò±Õ ½Àµµ", PAL["c5"])]
+
+    for i,(val,title,col) in enumerate(kpis[:4]):
+        ax = fig.add_subplot(gs[0, i])
+        for sp in ax.spines.values():
+            sp.set_edgecolor(col); sp.set_linewidth(2)
+        ax.set_xticks([]); ax.set_yticks([])
+        ax.text(.5,.60,val,   ha="center",va="center",fontsize=26,
+                fontweight="bold",color=col,transform=ax.transAxes)
+        ax.text(.5,.28,title, ha="center",va="center",fontsize=11,
+                color=PAL["sub"],transform=ax.transAxes)
+
+    # ¦¡¦¡ ±â¿Â ½Ã°è¿­ ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+    ax2 = fig.add_subplot(gs[1,:3])
+    ax2.set_title("ÀÏº° ±â¿Â ÃßÀÌ", fontsize=12, color=PAL["text"], pad=8)
+    if has_dt and "temp_avg" in df_d.columns:
+        x = df_d.index
+        if "temp_max" in df_d and "temp_min" in df_d:
+            ax2.fill_between(x, df_d["temp_min"], df_d["temp_max"],
+                             alpha=.15, color=PAL["c1"])
+        ax2.plot(x, df_d["temp_avg"], color=PAL["c1"], lw=1.8, label="Æò±Õ±â¿Â")
+        if "temp_max" in df_d:
+            ax2.plot(x, df_d["temp_max"], color=PAL["c2"], lw=.9, alpha=.7, label="ÃÖ°í±â¿Â")
+        if "temp_min" in df_d:
+            ax2.plot(x, df_d["temp_min"], color=PAL["c3"], lw=.9, alpha=.7, label="ÃÖÀú±â¿Â")
+        ax2.axhline(0, color=PAL["border"], lw=1, ls="--")
+    ax2.set_ylabel("±â¿Â (¡ÆC)"); ax2.grid(True,axis="y")
+    ax2.legend(loc="upper right", framealpha=.2, fontsize=9)
+
+    # ¦¡¦¡ ¿ùº° Æò±Õ ±â¿Â ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+    ax3 = fig.add_subplot(gs[1,3])
+    ax3.set_title("¿ùº° Æò±Õ ±â¿Â", fontsize=12, color=PAL["text"], pad=8)
+    if has_dt and "temp_avg" in df_m.columns:
+        labels = [d.strftime("%y-%m") for d in df_m.index]
+        cols   = [PAL["c2"] if v>=20 else PAL["c3"] if v>=10 else PAL["c1"]
+                  for v in df_m["temp_avg"]]
+        ax3.bar(range(len(labels)), df_m["temp_avg"],
+                color=cols, edgecolor=PAL["border"], linewidth=.5)
+        ax3.set_xticks(range(len(labels)))
+        ax3.set_xticklabels(labels, rotation=45, ha="right", fontsize=7)
+        ax3.set_ylabel("±â¿Â (¡ÆC)"); ax3.grid(True, axis="y")
+
+    # ¦¡¦¡ ÀÏº° °­¼ö·® ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+    ax4 = fig.add_subplot(gs[2,:2])
+    ax4.set_title("ÀÏº° °­¼ö·®", fontsize=12, color=PAL["text"], pad=8)
+    if has_dt and "precip" in df_d.columns:
+        ax4.bar(df_d.index, df_d["precip"],
+                color=PAL["c3"], alpha=.8, width=1.0, label="°­¼ö·® (mm)")
+        ax4.set_ylabel("°­¼ö·® (mm)"); ax4.grid(True,axis="y")
+        ax4.legend(fontsize=9, framealpha=.2)
+
+    # ¦¡¦¡ ½Àµµ & Ç³¼Ó ÀÌÁß Ãà ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+    ax5  = fig.add_subplot(gs[2,2:])
+    ax5r = ax5.twinx()
+    ax5.set_title("Æò±Õ ½Àµµ & Ç³¼Ó", fontsize=12, color=PAL["text"], pad=8)
+    if has_dt:
+        if "humidity" in df_d:
+            ax5.plot(df_d.index, df_d["humidity"],
+                     color=PAL["c5"], lw=1.5, label="½Àµµ (%)")
+            ax5.set_ylabel("½Àµµ (%)", color=PAL["c5"])
+        if "wind" in df_d:
+            ax5r.plot(df_d.index, df_d["wind"],
+                      color=PAL["c4"], lw=1.2, alpha=.8, label="Ç³¼Ó (m/s)")
+            ax5r.set_ylabel("Ç³¼Ó (m/s)", color=PAL["c4"])
+            ax5r.tick_params(colors=PAL["sub"])
+        ax5.grid(True, axis="y")
+        l1,lb1 = ax5.get_legend_handles_labels()
+        l2,lb2 = ax5r.get_legend_handles_labels()
+        ax5.legend(l1+l2, lb1+lb2, loc="upper right", framealpha=.2, fontsize=9)
+
+    # ¦¡¦¡ ÇÏ´Ü ¸ÞÅ¸ ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+    if has_dt:
+        span = (f"{df['datetime'].min().date()} ~ {df['datetime'].max().date()}")
+    else:
+        span = "N/A"
+    fig.text(.5,.01,
+             f"µ¥ÀÌÅÍ ±â°£: {span}  |  ÃÑ {len(df):,}°Ç  |  "
+             f"»ý¼º: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+             ha="center", fontsize=9, color=PAL["sub"])
+
+    plt.savefig("chungbuk_weather_dashboard.png",
+                dpi=150, bbox_inches="tight", facecolor=PAL["bg"])
+    print("? ÀÌ¹ÌÁö ÀúÀå: chungbuk_weather_dashboard.png")
+
+    # Colab ÀÎ¶óÀÎ Ç¥½Ã
+    if IN_COLAB:
+        from IPython.display import display
+        display(fig)
+    else:
+        plt.show()
+
+# ¦¡¦¡ 7. ¿ä¾à Ãâ·Â ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+def summary(df):
+    print("\n" + "="*52)
+    print("  ÃæÃ»ºÏµµ ³¯¾¾ µ¥ÀÌÅÍ ¿ä¾à")
+    print("="*52)
+    if "datetime" in df.columns:
+        print(f"  ±â°£    : {df['datetime'].min().date()} ~ {df['datetime'].max().date()}")
+    print(f"  ·¹ÄÚµå  : {len(df):,} °Ç")
+    for col,label,unit in [
+        ("temp_avg","Æò±Õ±â¿Â","¡ÆC"),("temp_max","ÃÖ°í±â¿Â","¡ÆC"),
+        ("temp_min","ÃÖÀú±â¿Â","¡ÆC"),("precip","°­¼ö·®","mm"),
+        ("wind","Ç³¼Ó","m/s"),("humidity","½Àµµ","%"),
+    ]:
+        if col in df.columns:
+            s = df[col].dropna()
+            print(f"  {label:5s}  Æò±Õ {s.mean():6.1f}{unit}  "
+                  f"ÃÖ¼Ò {s.min():5.1f}  ÃÖ´ë {s.max():5.1f}")
+    print("="*52 + "\n")
+
+# ¦¡¦¡ 8. ½ÇÇà ¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡¦¡
+if API_KEY == "YOUR_SERVICE_KEY_HERE":
+    print("="*52)
+    print("  API_KEY °¡ ¼³Á¤µÇÁö ¾Ê¾Ò½À´Ï´Ù.")
+    print("  ½ºÅ©¸³Æ® »ó´Ü API_KEY ¿¡ ÀÎÁõÅ°¸¦ ÀÔ·ÂÇÏ¼¼¿ä.")
+    print("  ¡æ Áö±ÝÀº µ¥¸ð µ¥ÀÌÅÍ·Î ½ÇÇàÇÕ´Ï´Ù.")
+    print("="*52 + "\n")
+    df = demo_data()
+else:
+    df = fetch_all(max_ep=10)
+
+summary(df)
+dashboard(df)
